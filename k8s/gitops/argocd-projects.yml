@@ -1,0 +1,151 @@
+# ArgoCD Project for CI/CD Demo Application
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: cicd-demo
+  namespace: argocd
+spec:
+  description: CI/CD Demo Application Project
+  sourceRepos:
+  - 'https://github.com/rajrishis/cicd-pipeline-project.git'
+  destinations:
+  - namespace: 'cicd-demo-*'
+    server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRole
+  - group: rbac.authorization.k8s.io
+    kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Secret
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: ServiceAccount
+  - group: apps
+    kind: Deployment
+  - group: apps
+    kind: StatefulSet
+  - group: apps
+    kind: DaemonSet
+  - group: networking.k8s.io
+    kind: Ingress
+  - group: networking.k8s.io
+    kind: NetworkPolicy
+  - group: autoscaling
+    kind: HorizontalPodAutoscaler
+  - group: policy
+    kind: PodDisruptionBudget
+  - group: rbac.authorization.k8s.io
+    kind: Role
+  - group: rbac.authorization.k8s.io
+    kind: RoleBinding
+  roles:
+  # Developer role - read-only access
+  - name: developer
+    description: Developer access to applications
+    policies:
+    - p, proj:cicd-demo:developer, applications, get, cicd-demo/*, allow
+    - p, proj:cicd-demo:developer, applications, sync, cicd-demo/cicd-demo-development, allow
+    - p, proj:cicd-demo:developer, logs, get, cicd-demo/*, allow
+    groups:
+    - developers
+  # Operations role - full access to staging and production
+  - name: operations
+    description: Operations team access
+    policies:
+    - p, proj:cicd-demo:operations, applications, *, cicd-demo/*, allow
+    - p, proj:cicd-demo:operations, logs, get, cicd-demo/*, allow
+    - p, proj:cicd-demo:operations, exec, create, cicd-demo/*, allow
+    groups:
+    - operations
+    - platform-team
+  # Admin role - full access
+  - name: admin
+    description: Full administrative access
+    policies:
+    - p, proj:cicd-demo:admin, *, *, cicd-demo/*, allow
+    groups:
+    - admins
+    - platform-admins
+  orphanedResources:
+    warn: true
+    ignore:
+    - group: apps/v1
+      kind: ReplicaSet
+      name: '*'
+    - group: ''
+      kind: ConfigMap
+      name: 'kube-root-ca.crt'
+  syncWindows:
+  - kind: allow
+    schedule: '0 9-17 * * 1-5'  # Business hours, weekdays only
+    duration: 8h
+    applications:
+    - cicd-demo-production
+    manualSync: false
+  - kind: allow
+    schedule: '* * * * *'  # Always allow for staging and dev
+    duration: 24h
+    applications:
+    - cicd-demo-staging
+    - cicd-demo-development
+    manualSync: true
+---
+# ArgoCD Project for Platform Components
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Platform infrastructure components
+  sourceRepos:
+  - 'https://github.com/rajrishis/cicd-pipeline-project.git'
+  destinations:
+  - namespace: monitoring
+    server: https://kubernetes.default.svc
+  - namespace: logging
+    server: https://kubernetes.default.svc
+  - namespace: tracing
+    server: https://kubernetes.default.svc
+  - namespace: ingress-nginx
+    server: https://kubernetes.default.svc
+  - namespace: cert-manager
+    server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+  - group: '*'
+    kind: '*'
+  roles:
+  # Platform admin role
+  - name: platform-admin
+    description: Platform administrators
+    policies:
+    - p, proj:platform:platform-admin, *, *, platform/*, allow
+    groups:
+    - platform-admins
+    - sre-team
+  # Platform readonly role
+  - name: platform-readonly
+    description: Platform read-only access
+    policies:
+    - p, proj:platform:platform-readonly, applications, get, platform/*, allow
+    - p, proj:platform:platform-readonly, logs, get, platform/*, allow
+    groups:
+    - developers
+    - operations
+  orphanedResources:
+    warn: true
+  syncWindows:
+  - kind: allow
+    schedule: '0 2-4 * * *'  # Maintenance window: 2-4 AM daily
+    duration: 2h
+    applications:
+    - monitoring-stack
+    - logging-stack
+    manualSync: false

@@ -1,0 +1,203 @@
+# Pod Security Standards for Production
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-production
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    environment: production
+    team: platform
+---
+# Pod Security Standards for Staging
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    environment: staging
+    team: platform
+---
+# Pod Security Standards for Development (more permissive)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-dev
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    environment: dev
+    team: platform
+---
+# Security Context Constraints for Application Pods
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: security-context-defaults
+  namespace: cicd-demo-production
+data:
+  security-context.yaml: |
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      fsGroup: 1001
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+        - ALL
+      seccompProfile:
+        type: RuntimeDefault
+---
+# Resource Quotas for Production
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: production-quota
+  namespace: cicd-demo-production
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.cpu: "4"
+    limits.memory: 8Gi
+    pods: "10"
+    services: "5"
+    persistentvolumeclaims: "4"
+    secrets: "10"
+    configmaps: "10"
+---
+# Resource Quotas for Staging
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: staging-quota
+  namespace: cicd-demo-staging
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 2Gi
+    limits.cpu: "2"
+    limits.memory: 4Gi
+    pods: "8"
+    services: "3"
+    persistentvolumeclaims: "2"
+    secrets: "5"
+    configmaps: "5"
+---
+# Resource Quotas for Development
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dev-quota
+  namespace: cicd-demo-dev
+spec:
+  hard:
+    requests.cpu: "500m"
+    requests.memory: 1Gi
+    limits.cpu: "1"
+    limits.memory: 2Gi
+    pods: "5"
+    services: "2"
+    persistentvolumeclaims: "1"
+    secrets: "3"
+    configmaps: "3"
+---
+# Limit Ranges for Production
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: production-limits
+  namespace: cicd-demo-production
+spec:
+  limits:
+  - type: Container
+    default:
+      cpu: "500m"
+      memory: "512Mi"
+    defaultRequest:
+      cpu: "100m"
+      memory: "128Mi"
+    max:
+      cpu: "1"
+      memory: "1Gi"
+    min:
+      cpu: "50m"
+      memory: "64Mi"
+  - type: Pod
+    max:
+      cpu: "2"
+      memory: "2Gi"
+  - type: PersistentVolumeClaim
+    max:
+      storage: "10Gi"
+    min:
+      storage: "1Gi"
+---
+# Limit Ranges for Staging
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: staging-limits
+  namespace: cicd-demo-staging
+spec:
+  limits:
+  - type: Container
+    default:
+      cpu: "200m"
+      memory: "256Mi"
+    defaultRequest:
+      cpu: "50m"
+      memory: "64Mi"
+    max:
+      cpu: "500m"
+      memory: "512Mi"
+    min:
+      cpu: "25m"
+      memory: "32Mi"
+  - type: Pod
+    max:
+      cpu: "1"
+      memory: "1Gi"
+  - type: PersistentVolumeClaim
+    max:
+      storage: "5Gi"
+    min:
+      storage: "500Mi"
+---
+# Limit Ranges for Development
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: dev-limits
+  namespace: cicd-demo-dev
+spec:
+  limits:
+  - type: Container
+    default:
+      cpu: "100m"
+      memory: "128Mi"
+    defaultRequest:
+      cpu: "25m"
+      memory: "32Mi"
+    max:
+      cpu: "200m"
+      memory: "256Mi"
+    min:
+      cpu: "10m"
+      memory: "16Mi"
+  - type: Pod
+    max:
+      cpu: "500m"
+      memory: "512Mi"
+  - type: PersistentVolumeClaim
+    max:
+      storage: "2Gi"
+    min:
+      storage: "100Mi"

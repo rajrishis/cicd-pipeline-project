@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-dev
+  labels:
+    environment: dev
+    team: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-staging
+  labels:
+    environment: staging
+    team: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd-demo-production
+  labels:
+    environment: production
+    team: platform

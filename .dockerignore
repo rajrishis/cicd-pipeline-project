@@ -1,0 +1,13 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+README.md
+.env
+.DS_Store
+tests
+.github
+k8s
+Jenkinsfile
+docker-compose.yml
+*.md

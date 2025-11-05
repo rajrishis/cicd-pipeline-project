@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: velero
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloud-credentials
+  namespace: velero
+type: Opaque
+data:
+  cloud: # Add your cloud provider credentials here (base64 encoded)
+---
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws  # Change to your cloud provider
+  objectStorage:
+    bucket: cicd-demo-backups
+    prefix: velero
+  config:
+    region: us-west-2
+    s3ForcePathStyle: "false"
+---
+apiVersion: velero.io/v1
+kind: VolumeSnapshotLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws  # Change to your cloud provider
+  config:
+    region: us-west-2
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: daily-backup
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  template:
+    includedNamespaces:
+    - cicd-demo-production
+    - cicd-demo-staging
+    - monitoring
+    storageLocation: default
+    ttl: "720h"  # 30 days
+    snapshotVolumes: true
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: weekly-backup
+  namespace: velero
+spec:
+  schedule: "0 3 * * 0"  # Weekly on Sunday at 3 AM
+  template:
+    includedNamespaces:
+    - cicd-demo-production
+    - cicd-demo-staging
+    - monitoring
+    storageLocation: default
+    ttl: "8760h"  # 365 days
+    snapshotVolumes: true
